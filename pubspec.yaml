@@ -20,6 +20,8 @@ dependencies:
   pdfrx: ^2.4.7
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   path_provider_platform_interface: ^2.1.2
   flutter_test:
     sdk: flutter

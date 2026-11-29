@@ -52,14 +52,12 @@ class _DocsyAppState extends State<DocsyApp> {
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    {
-      setState(() {
-        fa = prefs.getBool(_languageKey) ?? true;
-        mode = (prefs.getBool(_themeKey) ?? false)
-            ? ThemeMode.dark
-            : ThemeMode.light;
-      });
-    }
+    setState(() {
+      fa = prefs.getBool(_languageKey) ?? true;
+      mode = (prefs.getBool(_themeKey) ?? false)
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    });
   }
 
   Future<void> _toggleLanguage() async {
@@ -180,7 +178,7 @@ class _DocsyHomeState extends State<DocsyHome> {
   final search = TextEditingController();
   List<DocFile> files = [];
   String query = '', filter = 'all';
-  bool loading = true;
+  bool loading = true, picking = false;
   bool get fa => widget.fa;
   String t(String f, String e) => fa ? f : e;
   static const extensions = [
@@ -299,14 +297,14 @@ class _DocsyHomeState extends State<DocsyHome> {
 
   void message(String text) {
     if (!mounted) return;
-    {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-      );
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
   }
 
   Future<void> pickFiles() async {
+    if (picking) return;
+    picking = true;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -420,6 +418,8 @@ class _DocsyHomeState extends State<DocsyHome> {
           'File selection failed. Please try again, or choose a different file if the issue persists.',
         ),
       );
+    } finally {
+      picking = false;
     }
   }
 
@@ -432,12 +432,11 @@ class _DocsyHomeState extends State<DocsyHome> {
       size: await File(path).length(),
     );
     if (!mounted) return;
-    {
-      setState(() {
-        files.removeWhere((old) => old.path == path);
-        files.insert(0, file);
-      });
-    }
+    setState(() {
+      files.removeWhere((old) => old.path == path);
+      files.insert(0, file);
+    });
+
     await saveFiles();
   }
 
@@ -470,18 +469,16 @@ class _DocsyHomeState extends State<DocsyHome> {
       ),
     );
     if (kind == null || !mounted) return;
-    {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OfficeScreen(
-            name: t('سند جدید', 'Untitled'),
-            kind: kind,
-            fa: fa,
-            onSaved: rememberOffice,
-          ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfficeScreen(
+          name: t('سند جدید', 'Untitled'),
+          kind: kind,
+          fa: fa,
+          onSaved: rememberOffice,
         ),
-      );
-    }
+      ),
+    );
   }
 
   Future<void> openFile(DocFile f) async {
@@ -538,37 +535,32 @@ class _DocsyHomeState extends State<DocsyHome> {
             text = String.fromCharCodes(bytes);
           }
           if (!mounted) return;
-          {
-            await showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text(
-                  f.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                content: SizedBox(
-                  width: double.maxFinite,
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      text,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        height: 1.45,
-                      ),
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    text,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      height: 1.45,
                     ),
                   ),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(t('بستن', 'Close')),
-                  ),
-                ],
               ),
-            );
-          }
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(t('بستن', 'Close')),
+                ),
+              ],
+            ),
+          );
+
           return;
         }
       }
@@ -634,7 +626,6 @@ class _DocsyHomeState extends State<DocsyHome> {
     };
     return q && match;
   }).toList();
-  int count(List<String> e) => files.where((f) => e.contains(f.ext)).length;
 
   @override
   Widget build(BuildContext context) {
@@ -939,35 +930,6 @@ class _DocsyHomeState extends State<DocsyHome> {
       ],
     ),
   );
-  Widget statCard(String title, int value, IconData icon, Color color) =>
-      Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 14),
-            Text(
-              value.toString().padLeft(2, '0'),
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: widget.dark ? Colors.white60 : Colors.black54,
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class PdfReaderScreen extends StatefulWidget {

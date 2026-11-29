@@ -37,11 +37,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: native/office_bridge -> target
+          cache-on-failure: true
       - run: cargo test --manifest-path native/office_bridge/Cargo.toml
       - run: cargo build --manifest-path native/office_bridge/Cargo.toml
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.3'
+          flutter-version: '3.44.0'
           channel: stable
           cache: true
       - run: flutter pub get

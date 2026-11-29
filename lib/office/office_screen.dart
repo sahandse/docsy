@@ -86,9 +86,13 @@ class _OfficeScreenState extends State<OfficeScreen> {
   Future<void> initialize() async {
     await run(() async {
       final tempRoot = await getTemporaryDirectory();
-      directory = await Directory(p.join(tempRoot.path, 'docsy-office'))
+      final parent = await Directory(p.join(tempRoot.path, 'docsy-office'))
           .create(recursive: true);
-      directory = await directory!.createTemp('workspace-');
+      final previous = directory;
+      if (previous != null && await previous.exists()) {
+        await previous.delete(recursive: true);
+      }
+      directory = await parent.createTemp('workspace-');
       final target = p.join(directory!.path, 'working.$ext');
       if (widget.source != null) {
         await NativeOffice.request({
@@ -293,24 +297,22 @@ class _OfficeScreenState extends State<OfficeScreen> {
       ),
     );
     if (format == null || !mounted) return;
-    {
-      await run(() async {
-        var source = working!;
-        if (format != ext) {
-          source = p.join(directory!.path, 'export.$format');
-          await request('export', output: source);
-        }
-        final bytes = await File(source).readAsBytes();
-        await FilePicker.platform.saveFile(
-          dialogTitle: t('ذخیره یک نسخه', 'Save a copy'),
-          fileName:
-              '${p.basenameWithoutExtension(savedName ?? widget.name)}.$format',
-          type: FileType.custom,
-          allowedExtensions: [format],
-          bytes: bytes,
-        );
-      });
-    }
+    await run(() async {
+      var source = working!;
+      if (format != ext) {
+        source = p.join(directory!.path, 'export.$format');
+        await request('export', output: source);
+      }
+      final bytes = await File(source).readAsBytes();
+      await FilePicker.platform.saveFile(
+        dialogTitle: t('ذخیره یک نسخه', 'Save a copy'),
+        fileName:
+            '${p.basenameWithoutExtension(savedName ?? widget.name)}.$format',
+        type: FileType.custom,
+        allowedExtensions: [format],
+        bytes: bytes,
+      );
+    });
   }
 
   Future<bool> confirmClose() async {

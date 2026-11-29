@@ -20,7 +20,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.3'
+          flutter-version: '3.44.0'
           channel: stable
           cache: true
       - uses: dtolnay/rust-toolchain@stable
@@ -35,6 +35,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: native/office_bridge -> target
+          cache-on-failure: true
       - run: cargo test --manifest-path native/office_bridge/Cargo.toml
       - run: cargo build --manifest-path native/office_bridge/Cargo.toml
       - name: Generate Android platform scaffold
@@ -86,6 +87,12 @@ jobs:
         run: flutter build apk --release --target-platform android-arm64,android-x64
       - name: Build candidate app bundle
         run: flutter build appbundle --release --target-platform android-arm64,android-x64
+      - name: Upload native libraries for device tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: docsy-native-libraries
+          path: android/app/src/main/jniLibs/
+          if-no-files-found: error
       - name: Upload AAB candidate
         uses: actions/upload-artifact@v4
         with:
@@ -104,6 +111,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: flutter create --platforms=android --org com.sahandse --project-name docsy .
+      - run: sed -i -E 's/compileSdk = .*/compileSdk = 36/; s/minSdk = .*/minSdk = 29/' android/app/build.gradle.kts
+      - run: flutter pub get
+      - uses: actions/download-artifact@v4
+        with:
+          name: docsy-native-libraries
+          path: android/app/src/main/jniLibs
       - name: Download release APK
         uses: actions/download-artifact@v4
         with:
@@ -117,4 +140,7 @@ jobs:
           profile: pixel_6
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot -no-boot-anim -noaudio -no-window -gpu swiftshader_indirect
-          script: bash tooling/emulator_test.sh
+          script: |
+            bash tooling/emulator_test.sh
+            adb uninstall com.sahandse.docsy
+            flutter test integration_test/office_test.dart -d emulator-5554
