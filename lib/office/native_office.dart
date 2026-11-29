@@ -24,16 +24,20 @@ class NativeOffice {
   static Future<Map<String, dynamic>> inspectWord(String path) =>
       Isolate.run(() => inspectWordSync(path));
 
-  static Map<String, dynamic> inspectWordSync(String path) {
+  static Future<Map<String, dynamic>> request(Map<String, dynamic> request) =>
+      Isolate.run(() => _invoke(jsonEncode(request), 'docsy_office_request'));
+
+  static Map<String, dynamic> inspectWordSync(String path) =>
+      _invoke(path, 'docsy_word_inspect');
+
+  static Map<String, dynamic> _invoke(String path, String symbol) {
     if (path.contains('\u0000')) throw ArgumentError('Invalid document path');
     final library = _load();
     final abi = library.lookupFunction<Uint32 Function(), int Function()>(
       'docsy_office_abi_version',
     );
     if (abi() != 1) throw StateError('Incompatible Office engine');
-    final inspect = library.lookupFunction<_InspectNative, _Inspect>(
-      'docsy_word_inspect',
-    );
+    final inspect = library.lookupFunction<_InspectNative, _Inspect>(symbol);
     final release = library.lookupFunction<_FreeNative, _Free>(
       'docsy_office_free',
     );
