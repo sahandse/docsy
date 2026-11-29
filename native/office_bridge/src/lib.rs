@@ -77,7 +77,7 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
             };
             let mut s = Session::new(doc);
             match action {
-                "inspect" => return Ok(json!({"text":s.doc.plain_text(StoryRef::Body),"words":s.doc.word_count(),"paragraphs":s.doc.paragraph_count()})),
+                "inspect" => return Ok(json!({"text":if params["includeText"].as_bool() == Some(false) {None} else {Some(s.doc.plain_text(StoryRef::Body))},"words":s.doc.word_count(),"paragraphs":s.doc.paragraph_count()})),
                 "append" => {
                     s.run("caret.docEnd", &json!({})).map_err(|e| e.to_string())?;
                     s.run("edit.pasteText", &params).map_err(|e| e.to_string())?;
@@ -109,9 +109,13 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
                     s.execute_headless("sheet.read", p).map_err(|e| e.to_string())
                 },
                 "cell" | "create" | "export" => {
-                    if action == "cell" { s.execute_headless("cell.set", params).map_err(|e| e.to_string())?; }
+                    if action == "cell" { s.execute_headless("cell.set", params.clone()).map_err(|e| e.to_string())?; }
                     let target = required(v, "output")?;
-                    s.execute_headless("file.saveAs", json!({"path":target})).map_err(|e| e.to_string())?;
+                    if target.ends_with(".csv") {
+                        s.execute_headless("file.exportCsv", json!({"path":target,"sheet":params["sheet"].as_u64().unwrap_or(0)})).map_err(|e| e.to_string())?;
+                    } else {
+                        s.execute_headless("file.saveAs", json!({"path":target})).map_err(|e| e.to_string())?;
+                    }
                     Ok(json!({"path":target}))
                 },
                 _ => Err("Unsupported spreadsheet operation".into()),

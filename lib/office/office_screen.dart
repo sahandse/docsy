@@ -132,7 +132,7 @@ class _OfficeScreenState extends State<OfficeScreen> {
   }
 
   Future<void> refresh() async {
-    info = await request('inspect');
+    info = await request('inspect', params: {'includeText': false});
     switch (widget.kind) {
       case 'word':
         final target = p.join(
@@ -301,7 +301,7 @@ class _OfficeScreenState extends State<OfficeScreen> {
       var source = working!;
       if (format != ext) {
         source = p.join(directory!.path, 'export.$format');
-        await request('export', output: source);
+        await request('export', output: source, params: {'sheet': sheet});
       }
       final bytes = await File(source).readAsBytes();
       await FilePicker.platform.saveFile(

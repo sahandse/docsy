@@ -51,7 +51,9 @@ flutter build appbundle --release --target-platform android-arm64,android-x64
 
 CI runs real native Office file creation/reopening, Word replacement and PDF export, spreadsheet formula calculation, slide rendering, Dart FFI calls, and a Flutter Excel workspace create/edit/save/reopen test. Responsive widget tests cover 320, 390 and 840 pixels, both languages and themes. The Android smoke job installs and launches the APK in an emulator.
 
-CI artifacts are **candidates**, not a declaration of store readiness. The generated Flutter scaffold uses its default development signing configuration until a stable release key is configured. Store distribution requires production signing, signature verification, successful native loading on Android, and release approval. No GitHub Release is published automatically.
+CI artifacts are **candidates**, not a declaration of store readiness. The generated Flutter scaffold uses its default development signing configuration until a stable release key is configured. Store distribution requires production signing, signature verification, successful native loading on Android, and release approval.
+
+CI supports the optional repository secrets `DOCSY_KEYSTORE_BASE64`, `DOCSY_STORE_PASSWORD`, `DOCSY_KEY_ALIAS` and `DOCSY_KEY_PASSWORD`. All four must be present together. Without them, CI produces development-signed candidates. Downloaded candidates can also be signed locally using `tooling/sign_candidates.py` and the separately retained key backup; this verifies both signatures, compares certificates and payloads, and checks 16 KiB APK/ELF alignment. Never commit the private key or its credentials. No GitHub Release is published automatically.
 
 ## Credits
 

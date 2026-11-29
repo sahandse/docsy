@@ -118,15 +118,20 @@ void main() {
         Navigator.of(tester.element(find.text('Excel').last)).pop();
         await tester.pumpAndSettle();
         if (width == 390) {
-          final boundary =
-              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final image = await boundary.toImage(pixelRatio: 1);
-          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          // Test-only interface screenshots, never user documents.
-          debugPrint(
-            'DOCSY_SCREENSHOT_${fa ? 'RTL' : 'LTR'}=${base64Encode(bytes!.buffer.asUint8List())}',
-          );
-          image.dispose();
+          await tester.runAsync(() async {
+            final boundary =
+                key.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: 1);
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            // Test-only interface screenshots, never user documents.
+            debugPrint(
+              'DOCSY_SCREENSHOT_${fa ? 'RTL' : 'LTR'}=${base64Encode(bytes!.buffer.asUint8List())}',
+            );
+            image.dispose();
+          });
         }
       });
     }
