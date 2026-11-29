@@ -5,6 +5,8 @@ import 'office/office_screen.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
@@ -12,7 +14,22 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() => runApp(const DocsyApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    for (final name in manifest.listAssets().where(
+      (name) =>
+          name.startsWith('assets/licenses/') ||
+          name.endsWith('OFL-Vazirmatn.txt'),
+    )) {
+      yield LicenseEntryWithLineBreaks([
+        name.contains('Vazirmatn') ? 'Vazirmatn' : 'Rustina Office',
+      ], await rootBundle.loadString(name));
+    }
+  });
+  runApp(const DocsyApp());
+}
 
 class DocsyApp extends StatefulWidget {
   const DocsyApp({super.key});
@@ -62,6 +79,7 @@ class _DocsyAppState extends State<DocsyApp> {
     const accent = Color(0xFFFF8A3D);
     ThemeData makeTheme(bool dark) => ThemeData(
       useMaterial3: true,
+      fontFamily: 'Vazirmatn',
       colorScheme: ColorScheme.fromSeed(
         seedColor: accent,
         brightness: dark ? Brightness.dark : Brightness.light,
@@ -602,275 +620,189 @@ class _DocsyHomeState extends State<DocsyHome> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = widget.dark ? Colors.white60 : Colors.black54;
+    final muted = theme.colorScheme.onSurfaceVariant;
     final docs = visibleFiles;
-    return Directionality(
-      textDirection: fa ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 20,
-          title: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: widget.dark ? Colors.white : const Color(0xFF171717),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.description_rounded,
-                  color: widget.dark ? Colors.black : Colors.white,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                'docsy',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -.8,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              onPressed: newDocument,
-              tooltip: t('ساخت سند', 'Create document'),
-              icon: const Icon(Icons.note_add_outlined),
-            ),
-            IconButton(
-              onPressed: widget.toggleLanguage,
-              tooltip: t('تغییر زبان', 'Change language'),
-              icon: const Icon(Icons.translate_rounded),
-            ),
-            IconButton(
-              onPressed: widget.toggleTheme,
-              tooltip: t('تغییر تم', 'Toggle theme'),
-              icon: Icon(
-                widget.dark
-                    ? Icons.light_mode_rounded
-                    : Icons.dark_mode_rounded,
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'docsy',
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: pickFiles,
-          backgroundColor: widget.dark ? Colors.white : const Color(0xFF171717),
-          foregroundColor: widget.dark ? Colors.black : Colors.white,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(
-            t('افزودن فایل', 'Add files'),
-            style: const TextStyle(fontWeight: FontWeight.w700),
+        actions: [
+          IconButton(
+            onPressed: widget.toggleLanguage,
+            tooltip: t('تغییر زبان', 'Change language'),
+            icon: const Icon(Icons.translate_rounded),
           ),
-        ),
-        body: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: loadFiles,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-              children: [
-                Text(
-                  t(
-                    'همه اسنادت،\nیک‌جا و مرتب.',
-                    'Every document,\nin one place.',
-                  ),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    height: 1.12,
-                    letterSpacing: -1.1,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  t(
-                    'فضایی ساده برای فایل‌های روزمره‌ات.',
-                    'A calmer way to access your everyday files.',
-                  ),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                ),
-                const SizedBox(height: 22),
-                Material(
-                  color: widget.dark
-                      ? const Color(0xFF242424)
-                      : const Color(0xFF171717),
-                  borderRadius: BorderRadius.circular(24),
-                  child: InkWell(
-                    onTap: pickFiles,
-                    borderRadius: BorderRadius.circular(24),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Row(
+          IconButton(
+            onPressed: widget.toggleTheme,
+            tooltip: t('تغییر تم', 'Toggle theme'),
+            icon: Icon(
+              widget.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+          ),
+          IconButton(
+            onPressed: () =>
+                showLicensePage(context: context, applicationName: 'Docsy'),
+            tooltip: t('درباره و مجوزها', 'About and licenses'),
+            icon: const Icon(Icons.info_outline),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: RefreshIndicator(
+              onRefresh: loadFiles,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 54,
-                            height: 62,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .09),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            child: const Icon(
-                              Icons.drive_folder_upload_rounded,
-                              color: Color(0xFFFFA56D),
-                              size: 28,
+                          Text(
+                            t('فضای کار اسناد', 'Your document workspace'),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(width: 15),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          const SizedBox(height: 8),
+                          Text(
+                            t(
+                              'بخوان، ویرایش کن و ذخیره کن؛ روی همین دستگاه.',
+                              'Read, edit and save, right on your device.',
+                            ),
+                            style: TextStyle(color: muted),
+                          ),
+                          const SizedBox(height: 24),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: newDocument,
+                                icon: const Icon(Icons.add_rounded),
+                                label: Text(t('ساخت سند', 'Create document')),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: pickFiles,
+                                icon: const Icon(Icons.folder_open_rounded),
+                                label: Text(t('بازکردن فایل', 'Open files')),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 32),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  t('کتابخانه', 'Your library'),
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${files.length}',
+                                style: TextStyle(color: muted),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: search,
+                            onChanged: (v) => setState(() => query = v),
+                            decoration: InputDecoration(
+                              hintText: t('جست‌وجوی اسناد', 'Search documents'),
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      onPressed: () {
+                                        search.clear();
+                                        setState(() => query = '');
+                                      },
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
                               children: [
-                                Text(
-                                  t('فایل جدید باز کن', 'Open a new file'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
+                                for (final entry in {
+                                  'all': t('همه', 'All'),
+                                  'pdf': 'PDF',
+                                  'word': 'Word',
+                                  'sheet': 'Excel',
+                                  'slides': 'PowerPoint',
+                                }.entries)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 8,
+                                    ),
+                                    child: ChoiceChip(
+                                      label: Text(entry.value),
+                                      selected: filter == entry.key,
+                                      showCheckmark: false,
+                                      onSelected: (_) =>
+                                          setState(() => filter = entry.key),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  t(
-                                    'PDF، Word، Excel و بیشتر',
-                                    'PDF, Word, Excel & more',
-                                  ),
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .65),
-                                    fontSize: 12,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.white,
-                          ),
+                          const SizedBox(height: 20),
                         ],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t('کتابخانه', 'Your library'),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
+                  if (loading)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(48),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    )
+                  else if (docs.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverToBoxAdapter(
+                        child: files.isEmpty
+                            ? emptyState()
+                            : Padding(
+                                padding: const EdgeInsets.all(32),
+                                child: Text(
+                                  t('سندی پیدا نشد', 'No matching documents'),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: documentRow(docs[index], muted),
+                          ),
+                          childCount: docs.length,
                         ),
                       ),
                     ),
-                    Text(
-                      '${files.length} ${t('فایل', 'files')}',
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: search,
-                  onChanged: (v) => setState(() => query = v),
-                  decoration: InputDecoration(
-                    hintText: t('جست‌وجوی نام فایل...', 'Search documents...'),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: query.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              search.clear();
-                              setState(() => query = '');
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 13),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final entry in <String, String>{
-                        'all': t('همه', 'All'),
-                        'pdf': 'PDF',
-                        'word': t('متن', 'Text'),
-                        'sheet': t('جدول', 'Sheets'),
-                        'slides': t('ارائه', 'Slides'),
-                      }.entries)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ChoiceChip(
-                            label: Text(entry.value),
-                            selected: filter == entry.key,
-                            showCheckmark: false,
-                            side: BorderSide.none,
-                            onSelected: (_) =>
-                                setState(() => filter = entry.key),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (loading)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (docs.isEmpty)
-                  emptyState()
-                else
-                  for (final f in docs)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: documentRow(f, muted),
-                    ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: statCard(
-                        'PDF',
-                        count(['pdf']),
-                        Icons.picture_as_pdf_rounded,
-                        const Color(0xFFE45B55),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: statCard(
-                        t('متنی', 'Text'),
-                        count(['doc', 'docx', 'odt', 'rtf', 'txt']),
-                        Icons.article_rounded,
-                        const Color(0xFF4D86E8),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: statCard(
-                        t('جدولی', 'Sheets'),
-                        count(['xls', 'xlsx', 'csv', 'ods']),
-                        Icons.grid_on_rounded,
-                        const Color(0xFF35A875),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Center(
-                  child: Text(
-                    t('ساخته‌شده برای سادگی.', 'Made for clarity.'),
-                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                  ),
-                ),
-              ],
+                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                ],
+              ),
             ),
           ),
         ),
@@ -880,12 +812,7 @@ class _DocsyHomeState extends State<DocsyHome> {
 
   Widget documentRow(DocFile f, Color muted) {
     final c = fileColor(f.ext);
-    var sizeText = formatFileSize(f.size);
-    if (sizeText.isEmpty && File(f.path).existsSync()) {
-      try {
-        sizeText = formatFileSize(File(f.path).lengthSync());
-      } catch (_) {}
-    }
+    final sizeText = formatFileSize(f.size);
     final info = sizeText.isNotEmpty
         ? '${f.ext.toUpperCase()} • $sizeText'
         : f.ext.toUpperCase();

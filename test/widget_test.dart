@@ -26,23 +26,27 @@ void main() {
     expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
     expect(find.text('BETA'), findsNothing);
     expect(find.byTooltip('تغییر تم'), findsOneWidget);
-    expect(find.text('همه اسنادت،\nیک‌جا و مرتب.'), findsOneWidget);
+    expect(find.text('فضای کار اسناد'), findsOneWidget);
   });
 
-  testWidgets('Language toggle switches the home copy to English', (tester) async {
+  testWidgets('Language toggle switches the home copy to English', (
+    tester,
+  ) async {
     await tester.pumpWidget(const DocsyApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('تغییر زبان'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Every document,\nin one place.'), findsOneWidget);
+    expect(find.text('Your document workspace'), findsOneWidget);
     expect(find.byTooltip('Change language'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('docsy_language_fa_v1'), isFalse);
   });
 
-  testWidgets('Theme toggle remains available in both languages', (tester) async {
+  testWidgets('Theme toggle remains available in both languages', (
+    tester,
+  ) async {
     await tester.pumpWidget(const DocsyApp());
     await tester.pumpAndSettle();
 
@@ -55,18 +59,21 @@ void main() {
     expect(prefs.getBool('docsy_dark_theme_v1'), isTrue);
   });
 
-  testWidgets('Search field and file type filters remain usable on empty library', (tester) async {
-    await tester.pumpWidget(const DocsyApp());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Search field and file type filters remain usable on empty library',
+    (tester) async {
+      await tester.pumpWidget(const DocsyApp());
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'report');
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'report');
+      await tester.pumpAndSettle();
 
-    expect(find.text('report'), findsOneWidget);
-    expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
+      expect(find.text('report'), findsOneWidget);
+      expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'PDF'));
-    await tester.pumpAndSettle();
-    expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
-  });
+      await tester.tap(find.widgetWithText(ChoiceChip, 'PDF'));
+      await tester.pumpAndSettle();
+      expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
+    },
+  );
 }

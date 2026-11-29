@@ -38,7 +38,17 @@ class _OfficeScreenState extends State<OfficeScreen> {
   Map<String, dynamic> info = {}, page = {};
   Uint8List? image;
   bool busy = true, dirty = false;
-  int slide = 0, sheet = 0, row = 0;
+  int slide = 0, sheet = 0, row = 0, column = 0;
+  String? savedName;
+
+  String columnName(int index) {
+    var result = '';
+    for (var n = index + 1; n > 0; n = (n - 1) ~/ 26) {
+      result = String.fromCharCode(65 + (n - 1) % 26) + result;
+    }
+    return result;
+  }
+
   String t(String fa, String en) => widget.fa ? fa : en;
   String get ext => switch (widget.kind) {
     'word' => 'docx',
@@ -125,7 +135,8 @@ class _OfficeScreenState extends State<OfficeScreen> {
           'read',
           params: {
             'sheet': sheet,
-            'range': 'A${row + 1}:H${row + 40}',
+            'range':
+                '${columnName(column)}${row + 1}:${columnName(column + 7)}${row + 40}',
             'formatted': true,
           },
         );
@@ -208,11 +219,21 @@ class _OfficeScreenState extends State<OfficeScreen> {
   }
 
   Future<void> save() async {
+    if (savedName == null) {
+      final names = await ask(
+        t('نام سند', 'Document name'),
+        [t('نام', 'Name')],
+        initial: [p.basenameWithoutExtension(widget.name)],
+      );
+      if (names == null || names.first.trim().isEmpty || !mounted) return;
+      savedName =
+          '${p.basenameWithoutExtension(p.basename(names.first.trim()))}.$ext';
+    }
     await run(() async {
       final app = await getApplicationDocumentsDirectory();
       final library = await Directory(p.join(app.path, 'documents'))
           .create(recursive: true);
-      final name = '${p.basenameWithoutExtension(widget.name)}.$ext';
+      final name = savedName!;
       final target =
           savedPath ??
           p.join(
@@ -233,13 +254,41 @@ class _OfficeScreenState extends State<OfficeScreen> {
   }
 
   Future<void> export() async {
+    final formats = [
+      ext,
+      if (widget.kind == 'word' || widget.kind == 'slides') 'pdf',
+      if (widget.kind == 'sheet') 'csv',
+    ];
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final format in formats)
+              ListTile(
+                title: Text(format.toUpperCase()),
+                onTap: () => Navigator.pop(context, format),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (format == null || !mounted) return;
     await run(() async {
-      final bytes = await File(working!).readAsBytes();
+      var source = working!;
+      if (format != ext) {
+        source = p.join(directory!.path, 'export.$format');
+        await request('export', output: source);
+      }
+      final bytes = await File(source).readAsBytes();
       await FilePicker.platform.saveFile(
         dialogTitle: t('ذخیره یک نسخه', 'Save a copy'),
-        fileName: '${p.basenameWithoutExtension(widget.name)}.$ext',
+        fileName:
+            '${p.basenameWithoutExtension(savedName ?? widget.name)}.$format',
         type: FileType.custom,
-        allowedExtensions: [ext],
+        allowedExtensions: [format],
         bytes: bytes,
       );
     });
@@ -378,12 +427,12 @@ class _OfficeScreenState extends State<OfficeScreen> {
                     width: 124,
                     height: 48,
                     child: index == 0
-                        ? Center(child: Text(String.fromCharCode(65 + col)))
+                        ? Center(child: Text(columnName(column + col)))
                         : InkWell(
                             onTap: busy
                                 ? null
                                 : () => editCell(
-                                    '${String.fromCharCode(65 + col)}${row + index}',
+                                    '${columnName(column + col)}${row + index}',
                                   ),
                             child: Container(
                               alignment: Alignment.centerLeft,
@@ -425,6 +474,55 @@ class _OfficeScreenState extends State<OfficeScreen> {
     );
     if (result != null)
       await edit('cell', {'sheet': sheet, 'cell': cell, 'input': result.first});
+  }
+
+  Future<void> editSlideText() async {
+    Map<String, dynamic>? details;
+    await run(() async {
+      details = await request('shapes', params: {'index': slide});
+    });
+    if (!mounted || details == null) return;
+    final shapes = (details!['shapes'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .where((shape) => shape['text'] is String)
+        .toList();
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: shapes.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  t('متنی برای ویرایش وجود ندارد', 'No editable text'),
+                ),
+              )
+            : ListView.builder(
+                shrinkWrap: true,
+                itemCount: shapes.length,
+                itemBuilder: (context, i) => ListTile(
+                  title: Text(
+                    shapes[i]['text'] as String,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.pop(context, shapes[i]),
+                ),
+              ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final text = await ask(
+      t('ویرایش متن', 'Edit text'),
+      [t('متن', 'Text')],
+      initial: [selected['text'] as String],
+    );
+    if (text != null)
+      await edit('setText', {
+        'slide': slide,
+        'id': selected['id'],
+        'text': text.first,
+      });
   }
 
   List<Widget> tools() {
@@ -470,6 +568,27 @@ class _OfficeScreenState extends State<OfficeScreen> {
     if (widget.kind == 'sheet') {
       final sheets = info['sheets'] as List<dynamic>? ?? [];
       return [
+        IconButton(
+          onPressed: busy || column == 0
+              ? null
+              : () => run(() async {
+                  column -= 8;
+                  await refresh();
+                }),
+          tooltip: t('ستون‌های قبلی', 'Previous columns'),
+          icon: const Icon(Icons.keyboard_double_arrow_left),
+        ),
+        Text('${columnName(column)}–${columnName(column + 7)}'),
+        IconButton(
+          onPressed: busy || column >= 16376
+              ? null
+              : () => run(() async {
+                  column += 8;
+                  await refresh();
+                }),
+          tooltip: t('ستون‌های بعدی', 'Next columns'),
+          icon: const Icon(Icons.keyboard_double_arrow_right),
+        ),
         DropdownButton<int>(
           value: sheets.isEmpty ? null : sheet,
           items: List.generate(
@@ -553,6 +672,11 @@ class _OfficeScreenState extends State<OfficeScreen> {
               },
         child: Text(t('اسلاید جدید', 'New slide')),
       ),
+      if (slides.isNotEmpty)
+        OutlinedButton(
+          onPressed: busy ? null : editSlideText,
+          child: Text(t('ویرایش متن اسلاید', 'Edit slide text')),
+        ),
       if (slides.isNotEmpty)
         OutlinedButton(
           onPressed: busy

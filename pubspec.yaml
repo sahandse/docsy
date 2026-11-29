@@ -1,7 +1,7 @@
 name: docsy
 description: A minimal, bilingual document viewer for Android built with Flutter.
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -27,6 +27,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/licenses/
+    - assets/fonts/OFL-Vazirmatn.txt
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

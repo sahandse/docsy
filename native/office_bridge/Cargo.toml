@@ -10,6 +10,9 @@ wordcraft-engine = { path = "../../.dart_tool/rustina-office/Write/wordcraft/cra
 gridcraft-engine = { path = "../../.dart_tool/rustina-office/Tables/gridcraft/crates/engine" }
 deckcraft-engine = { path = "../../.dart_tool/rustina-office/Slides/deckcraft/crates/engine" }
 
+wordcraft-fonts = { path = "../../.dart_tool/rustina-office/Write/wordcraft/crates/fonts" }
+deckcraft-fonts = { path = "../../.dart_tool/rustina-office/Slides/deckcraft/crates/fonts" }
+
 [profile.release]
 opt-level = "s"
 lto = "thin"

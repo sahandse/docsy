@@ -32,6 +32,17 @@ pub unsafe extern "C" fn docsy_office_free(ptr: *mut c_char) {
     if !ptr.is_null() { drop(unsafe { CString::from_raw(ptr) }); }
 }
 
+fn initialize_fonts() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        for bytes in [include_bytes!("../../../assets/fonts/Vazirmatn-Regular.ttf").as_slice(),
+                      include_bytes!("../../../assets/fonts/Vazirmatn-Bold.ttf").as_slice()] {
+            wordcraft_fonts::FontDb::global().add_font(bytes.to_vec());
+            deckcraft_fonts::FontDb::global().add_font(bytes.to_vec());
+        }
+    });
+}
+
 fn required<'a>(v: &'a serde_json::Value, key: &str) -> Result<&'a str, String> {
     v[key].as_str().filter(|s| !s.is_empty() && !s.contains('\0'))
         .ok_or_else(|| format!("Missing or invalid {key}"))
@@ -49,6 +60,7 @@ fn check_source(path: &str) -> Result<(), String> {
 /// then write a separate output. The original file is never modified by this API.
 fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
     use serde_json::json;
+    initialize_fonts();
     let kind = required(v, "kind")?;
     let action = required(v, "action")?;
     let params = v.get("params").cloned().unwrap_or(json!({}));
@@ -90,7 +102,10 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
                 "read" => {
                     // Never let a viewer request an unbounded used range.
                     let mut p = params;
-                    p["range"] = json!(v["params"]["range"].as_str().unwrap_or("A1:H40"));
+                    let range = v["params"]["range"].as_str().unwrap_or("A1:H40");
+                    let parsed = gridcraft_engine::core::RangeRef::parse(range).ok_or("Invalid range")?;
+                    if parsed.count() > 320 { return Err("Read at most 320 cells per page".into()); }
+                    p["range"] = json!(range);
                     s.execute_headless("sheet.read", p).map_err(|e| e.to_string())
                 },
                 "cell" | "create" | "export" => {
@@ -110,15 +125,20 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
             }
             match action {
                 "inspect" => s.execute("document.inspect", &json!({})).map_err(|e| e.to_string()),
+                "shapes" => s.execute("slide.inspect", &params).map_err(|e| e.to_string()),
                 "render" => s.execute("file.render", &json!({"slide":params["slide"].as_u64().unwrap_or(0),"scale":1.0})).map_err(|e| e.to_string()),
-                "text" | "slide" | "create" | "export" => {
+                "text" | "setText" | "slide" | "create" | "export" => {
                     if action == "text" {
                         s.execute("slide.go", &json!({"index":params["slide"].as_u64().unwrap_or(0)})).map_err(|e| e.to_string())?;
                         s.execute("insert.textBox", &json!({"text":params["text"].as_str().unwrap_or(""),"rect":[48,48,600,100]})).map_err(|e| e.to_string())?;
                     }
+                    if action == "setText" {
+                        s.execute("slide.go", &json!({"index":params["slide"].as_u64().unwrap_or(0)})).map_err(|e| e.to_string())?;
+                        s.execute("text.set", &params).map_err(|e| e.to_string())?;
+                    }
                     if action == "slide" { s.execute("slide.new", &params).map_err(|e| e.to_string())?; }
                     let target = required(v, "output")?;
-                    s.execute("file.saveAs", &json!({"path":target,"format":"pptx"})).map_err(|e| e.to_string())?;
+                    s.execute("file.saveAs", &json!({"path":target,"format":if target.ends_with(".pdf") {"pdf"} else {"pptx"}})).map_err(|e| e.to_string())?;
                     Ok(json!({"path":target}))
                 },
                 _ => Err("Unsupported presentation operation".into()),
