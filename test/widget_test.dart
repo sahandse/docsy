@@ -123,9 +123,9 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 1);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           // Test-only interface screenshots, never user documents.
-          print(
+          debugPrint(
             'DOCSY_SCREENSHOT_${fa ? 'RTL' : 'LTR'}=${base64Encode(bytes!.buffer.asUint8List())}',
-          ); // ignore: avoid_print
+          );
           image.dispose();
         }
       });

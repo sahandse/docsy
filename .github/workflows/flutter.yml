@@ -83,10 +83,35 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: Package native Office libraries
         run: bash tooling/build_office_android.sh
-      - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64,android-x64
-      - name: Build candidate app bundle
-        run: flutter build appbundle --release --target-platform android-arm64,android-x64
+      - name: Build APK and AAB candidates
+        env:
+          DOCSY_KEYSTORE_BASE64: ${{ secrets.DOCSY_KEYSTORE_BASE64 }}
+          DOCSY_STORE_PASSWORD: ${{ secrets.DOCSY_STORE_PASSWORD }}
+          DOCSY_KEY_ALIAS: ${{ secrets.DOCSY_KEY_ALIAS }}
+          DOCSY_KEY_PASSWORD: ${{ secrets.DOCSY_KEY_PASSWORD }}
+        run: |
+          python3 tooling/configure_android.py
+          flutter build apk --release --target-platform android-arm64,android-x64
+          flutter build appbundle --release --target-platform android-arm64,android-x64
+      - name: Prepare local signature verification tools
+        run: |
+          python3 - <<'PYTOOLS'
+          from pathlib import Path
+          import os, re, shutil
+          sdk = Path(os.environ['ANDROID_HOME']) / 'build-tools'
+          versions = [p for p in sdk.iterdir() if re.fullmatch(r'\d+\.\d+\.\d+',p.name)]
+          current = max(versions,key=lambda p:tuple(map(int,p.name.split('.'))))
+          target = Path('signing-tools')
+          target.mkdir()
+          shutil.copy2(current/'zipalign',target/'zipalign')
+          shutil.copy2(current/'lib/apksigner.jar',target/'apksigner.jar')
+          if (current/'lib64').exists(): shutil.copytree(current/'lib64',target/'lib64')
+          PYTOOLS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docsy-signing-tools
+          path: signing-tools/
+          if-no-files-found: error
       - name: Upload native libraries for device tests
         uses: actions/upload-artifact@v4
         with:
