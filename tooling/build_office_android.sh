@@ -10,7 +10,7 @@ fi
 cd "$root/native/office_bridge"
 # 16 KiB page alignment is required on recent Android devices.
 export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
-cargo ndk -t arm64-v8a -t x86_64 -p 29 \
+cargo ndk -t arm64-v8a -t x86_64 --platform 29 \
   -o "$root/android/app/src/main/jniLibs" build --release
 for abi in arm64-v8a x86_64; do
   test -s "$root/android/app/src/main/jniLibs/$abi/libdocsy_office_bridge.so"

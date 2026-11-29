@@ -69,15 +69,15 @@ jobs:
           for path in changed:
               print(f" - {path}")
           PY
-      - run: cargo install cargo-ndk --locked
-      - name: Package native Office libraries
-        run: bash tooling/build_office_android.sh
       - name: Analyze
         run: flutter analyze
       - name: Test
         run: flutter test
         env:
           DOCSY_OFFICE_LIBRARY: ${{ github.workspace }}/native/office_bridge/target/debug/libdocsy_office_bridge.so
+      - run: cargo install cargo-ndk --locked
+      - name: Package native Office libraries
+        run: bash tooling/build_office_android.sh
       - name: Build release APK
         run: flutter build apk --release --target-platform android-arm64,android-x64
       - name: Build candidate app bundle

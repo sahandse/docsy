@@ -168,6 +168,19 @@ mod tests {
         assert!(edited["text"].as_str().unwrap().contains("World"));
         let original = transact(&json!({"kind":"word","action":"inspect","source":source})).unwrap();
         assert!(original["text"].as_str().unwrap().contains("Hello"));
+        let pdf = root.join("preview.pdf");
+        transact(&json!({"kind":"word","action":"export","source":output,"output":pdf})).unwrap();
+        assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF"));
+        let workbook = root.join("created.xlsx");
+        let edited_book = root.join("edited.xlsx");
+        transact(&json!({"kind":"sheet","action":"cell","source":workbook,"output":edited_book,"params":{"cell":"A1","input":"=21*2"}})).unwrap();
+        let cells = transact(&json!({"kind":"sheet","action":"read","source":edited_book,"params":{"range":"A1:H40","formatted":true}})).unwrap();
+        assert_eq!(cells["values"][0][0], "42");
+        let deck = root.join("created.pptx");
+        let edited_deck = root.join("edited.pptx");
+        transact(&json!({"kind":"slides","action":"slide","source":deck,"output":edited_deck,"params":{"title":"سلام","body":"Real offline slide"}})).unwrap();
+        let rendered = transact(&json!({"kind":"slides","action":"render","source":edited_deck,"params":{"slide":0}})).unwrap();
+        assert!(rendered["png"].as_str().unwrap().starts_with("iVBOR"));
         std::fs::remove_dir_all(root).unwrap();
     }
 }
