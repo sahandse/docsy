@@ -45,8 +45,9 @@ class NativeOffice {
     Pointer<Utf8> output = nullptr;
     try {
       output = inspect(input);
-      if (output == nullptr)
+      if (output == nullptr) {
         throw StateError('Office engine returned no result');
+      }
       final response =
           jsonDecode(output.toDartString()) as Map<String, dynamic>;
       if (response['ok'] != true) {

@@ -65,8 +65,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
   @override
   void dispose() {
     final temp = directory;
-    if (temp != null)
+    if (temp != null) {
       unawaited(temp.delete(recursive: true).catchError((_) => temp));
+    }
     super.dispose();
   }
 
@@ -106,11 +107,12 @@ class _OfficeScreenState extends State<OfficeScreen> {
   }
 
   Future<void> run(Future<void> Function() action) async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     try {
       await action();
     } catch (e) {
@@ -246,10 +248,11 @@ class _OfficeScreenState extends State<OfficeScreen> {
       await widget.onSaved(target, name);
       savedPath = target;
       dirty = false;
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(t('سند ذخیره شد', 'Document saved'))),
         );
+      }
     });
   }
 
@@ -276,49 +279,53 @@ class _OfficeScreenState extends State<OfficeScreen> {
       ),
     );
     if (format == null || !mounted) return;
-    await run(() async {
-      var source = working!;
-      if (format != ext) {
-        source = p.join(directory!.path, 'export.$format');
-        await request('export', output: source);
-      }
-      final bytes = await File(source).readAsBytes();
-      await FilePicker.platform.saveFile(
-        dialogTitle: t('ذخیره یک نسخه', 'Save a copy'),
-        fileName:
-            '${p.basenameWithoutExtension(savedName ?? widget.name)}.$format',
-        type: FileType.custom,
-        allowedExtensions: [format],
-        bytes: bytes,
-      );
-    });
+    {
+      await run(() async {
+        var source = working!;
+        if (format != ext) {
+          source = p.join(directory!.path, 'export.$format');
+          await request('export', output: source);
+        }
+        final bytes = await File(source).readAsBytes();
+        await FilePicker.platform.saveFile(
+          dialogTitle: t('ذخیره یک نسخه', 'Save a copy'),
+          fileName:
+              '${p.basenameWithoutExtension(savedName ?? widget.name)}.$format',
+          type: FileType.custom,
+          allowedExtensions: [format],
+          bytes: bytes,
+        );
+      });
+    }
   }
 
   Future<bool> confirmClose() async {
     if (!dirty) return true;
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(t('تغییرات ذخیره نشده', 'Unsaved changes')),
-            content: Text(
-              t(
-                'برای نگه‌داشتن تغییرات، ابتدا سند را ذخیره کنید.',
-                'Save the document to keep your changes.',
+    {
+      return await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(t('تغییرات ذخیره نشده', 'Unsaved changes')),
+              content: Text(
+                t(
+                  'برای نگه‌داشتن تغییرات، ابتدا سند را ذخیره کنید.',
+                  'Save the document to keep your changes.',
+                ),
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(t('بازگشت', 'Go back')),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(t('خروج بدون ذخیره', 'Discard changes')),
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(t('بازگشت', 'Go back')),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(t('خروج بدون ذخیره', 'Discard changes')),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+          ) ??
+          false;
+    }
   }
 
   @override
@@ -393,7 +400,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
   Widget content() {
     if (widget.kind == 'word') {
       if (pdf == null) return const SizedBox.shrink();
-      return PdfViewer.file(pdf!, key: ValueKey(pdf));
+      {
+        return PdfViewer.file(pdf!, key: ValueKey(pdf));
+      }
     }
     if (widget.kind == 'slides') {
       return image == null
@@ -472,8 +481,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
       [t('مقدار یا فرمول با =', 'Value or formula starting with =')],
       initial: ['${cellInfo!['formula'] ?? cellInfo!['value'] ?? ''}'],
     );
-    if (result != null)
+    if (result != null) {
       await edit('cell', {'sheet': sheet, 'cell': cell, 'input': result.first});
+    }
   }
 
   Future<void> editSlideText() async {
@@ -517,16 +527,17 @@ class _OfficeScreenState extends State<OfficeScreen> {
       [t('متن', 'Text')],
       initial: [selected['text'] as String],
     );
-    if (text != null)
+    if (text != null) {
       await edit('setText', {
         'slide': slide,
         'id': selected['id'],
         'text': text.first,
       });
+    }
   }
 
   List<Widget> tools() {
-    if (widget.kind == 'word')
+    if (widget.kind == 'word') {
       return [
         OutlinedButton.icon(
           onPressed: busy
@@ -536,8 +547,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
                     t('افزودن به پایان سند', 'Append to document'),
                     [t('متن', 'Text')],
                   );
-                  if (fields != null && fields.first.isNotEmpty)
+                  if (fields != null && fields.first.isNotEmpty) {
                     await edit('append', {'text': fields.first});
+                  }
                 },
           icon: const Icon(Icons.edit_note),
           label: Text(t('افزودن متن', 'Add text')),
@@ -565,6 +577,7 @@ class _OfficeScreenState extends State<OfficeScreen> {
         ),
         Text('${info['words'] ?? 0} ${t('واژه', 'words')}'),
       ];
+    }
     if (widget.kind == 'sheet') {
       final sheets = info['sheets'] as List<dynamic>? ?? [];
       return [
@@ -601,12 +614,13 @@ class _OfficeScreenState extends State<OfficeScreen> {
           onChanged: busy
               ? null
               : (i) {
-                  if (i != null)
+                  if (i != null) {
                     run(() async {
                       sheet = i;
                       row = 0;
                       await refresh();
                     });
+                  }
                 },
         ),
         IconButton(
@@ -663,12 +677,13 @@ class _OfficeScreenState extends State<OfficeScreen> {
                   t('عنوان', 'Title'),
                   t('متن', 'Body'),
                 ]);
-                if (fields != null)
+                if (fields != null) {
                   await edit('slide', {
                     'layout': 'titleAndContent',
                     'title': fields[0],
                     'body': fields[1],
                   });
+                }
               },
         child: Text(t('اسلاید جدید', 'New slide')),
       ),
@@ -685,8 +700,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
                   final fields = await ask(t('افزودن متن', 'Add text'), [
                     t('متن', 'Text'),
                   ]);
-                  if (fields != null)
+                  if (fields != null) {
                     await edit('text', {'slide': slide, 'text': fields[0]});
+                  }
                 },
           child: Text(t('افزودن متن', 'Add text')),
         ),

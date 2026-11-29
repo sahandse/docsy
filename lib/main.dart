@@ -52,12 +52,14 @@ class _DocsyAppState extends State<DocsyApp> {
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() {
-      fa = prefs.getBool(_languageKey) ?? true;
-      mode = (prefs.getBool(_themeKey) ?? false)
-          ? ThemeMode.dark
-          : ThemeMode.light;
-    });
+    {
+      setState(() {
+        fa = prefs.getBool(_languageKey) ?? true;
+        mode = (prefs.getBool(_themeKey) ?? false)
+            ? ThemeMode.dark
+            : ThemeMode.light;
+      });
+    }
   }
 
   Future<void> _toggleLanguage() async {
@@ -153,8 +155,9 @@ String formatFileSize(int bytes) {
   if (bytes <= 0) return '';
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  if (bytes < 1024 * 1024 * 1024)
+  if (bytes < 1024 * 1024 * 1024) {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 }
 
@@ -299,9 +302,11 @@ class _DocsyHomeState extends State<DocsyHome> {
 
   void message(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
-    );
+    {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      );
+    }
   }
 
   Future<void> pickFiles() async {
@@ -430,10 +435,12 @@ class _DocsyHomeState extends State<DocsyHome> {
       size: await File(path).length(),
     );
     if (!mounted) return;
-    setState(() {
-      files.removeWhere((old) => old.path == path);
-      files.insert(0, file);
-    });
+    {
+      setState(() {
+        files.removeWhere((old) => old.path == path);
+        files.insert(0, file);
+      });
+    }
     await saveFiles();
   }
 
@@ -466,16 +473,18 @@ class _DocsyHomeState extends State<DocsyHome> {
       ),
     );
     if (kind == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OfficeScreen(
-          name: t('سند جدید', 'Untitled'),
-          kind: kind,
-          fa: fa,
-          onSaved: rememberOffice,
+    {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OfficeScreen(
+            name: t('سند جدید', 'Untitled'),
+            kind: kind,
+            fa: fa,
+            onSaved: rememberOffice,
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 
   Future<void> openFile(DocFile f) async {
@@ -532,31 +541,37 @@ class _DocsyHomeState extends State<DocsyHome> {
             text = String.fromCharCodes(bytes);
           }
           if (!mounted) return;
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    text,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      height: 1.45,
+          {
+            await showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(
+                  f.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      text,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
                     ),
                   ),
                 ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: Text(t('بستن', 'Close')),
+                  ),
+                ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(t('بستن', 'Close')),
-                ),
-              ],
-            ),
-          );
+            );
+          }
           return;
         }
       }
@@ -587,21 +602,28 @@ class _DocsyHomeState extends State<DocsyHome> {
 
   Color fileColor(String e) {
     if (e == 'pdf') return const Color(0xFFE45B55);
-    if (['doc', 'docx', 'odt', 'rtf', 'txt'].contains(e))
+    if (['doc', 'docx', 'odt', 'rtf', 'txt'].contains(e)) {
       return const Color(0xFF4D86E8);
-    if (['xls', 'xlsx', 'csv', 'ods'].contains(e))
+    }
+    if (['xls', 'xlsx', 'csv', 'ods'].contains(e)) {
       return const Color(0xFF35A875);
+    }
     if (['ppt', 'pptx', 'odp'].contains(e)) return const Color(0xFFE58B45);
-    return const Color(0xFF8A78D8);
+    {
+      return const Color(0xFF8A78D8);
+    }
   }
 
   IconData fileIcon(String e) {
     if (e == 'pdf') return Icons.picture_as_pdf_rounded;
-    if (['doc', 'docx', 'odt', 'rtf', 'txt'].contains(e))
+    if (['doc', 'docx', 'odt', 'rtf', 'txt'].contains(e)) {
       return Icons.article_rounded;
+    }
     if (['xls', 'xlsx', 'csv', 'ods'].contains(e)) return Icons.grid_on_rounded;
     if (['ppt', 'pptx', 'odp'].contains(e)) return Icons.slideshow_rounded;
-    return Icons.description_rounded;
+    {
+      return Icons.description_rounded;
+    }
   }
 
   List<DocFile> get visibleFiles => files.where((f) {
