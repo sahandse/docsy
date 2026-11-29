@@ -32,6 +32,9 @@ jobs:
           java-version: '17'
       - name: Fetch Office engines
         run: bash tooling/check_office_source.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/office_bridge -> target
       - run: cargo test --manifest-path native/office_bridge/Cargo.toml
       - run: cargo build --manifest-path native/office_bridge/Cargo.toml
       - name: Generate Android platform scaffold

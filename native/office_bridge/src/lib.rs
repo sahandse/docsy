@@ -126,7 +126,15 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
             match action {
                 "inspect" => s.execute("document.inspect", &json!({})).map_err(|e| e.to_string()),
                 "shapes" => s.execute("slide.inspect", &params).map_err(|e| e.to_string()),
-                "render" => s.execute("file.render", &json!({"slide":params["slide"].as_u64().unwrap_or(0),"scale":1.0})).map_err(|e| e.to_string()),
+                "render" => {
+                    let size = &s.doc().map_err(|e| e.to_string())?.doc.slide_size;
+                    let (w,h) = (size.width,size.height);
+                    if !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0 || w > 32768.0 || h > 32768.0 {
+                        return Err("Invalid or oversized slide dimensions".into());
+                    }
+                    let scale = (1600.0 / w).min(1200.0 / h).min(1.0);
+                    s.execute("file.render", &json!({"slide":params["slide"].as_u64().unwrap_or(0),"scale":scale})).map_err(|e| e.to_string())
+                },
                 "text" | "setText" | "slide" | "create" | "export" => {
                     if action == "text" {
                         s.execute("slide.go", &json!({"index":params["slide"].as_u64().unwrap_or(0)})).map_err(|e| e.to_string())?;

@@ -102,7 +102,12 @@ class _OfficeScreenState extends State<OfficeScreen> {
         dirty = true;
       }
       working = target;
-      await refresh();
+      try {
+        await refresh();
+      } catch (_) {
+        working = null;
+        rethrow;
+      }
     });
   }
 
@@ -131,7 +136,16 @@ class _OfficeScreenState extends State<OfficeScreen> {
           'preview-${DateTime.now().microsecondsSinceEpoch}.pdf',
         );
         await request('export', output: target);
+        final previous = pdf;
         pdf = target;
+        if (previous != null) {
+          // Let the previous PDF viewer release its file before cleanup.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(
+              File(previous).delete().catchError((_) => File(previous)),
+            );
+          });
+        }
       case 'sheet':
         page = await request(
           'read',
@@ -375,7 +389,9 @@ class _OfficeScreenState extends State<OfficeScreen> {
                   ),
                   SelectableText(error!, maxLines: 4),
                   TextButton(
-                    onPressed: busy ? null : () => run(refresh),
+                    onPressed: busy
+                        ? null
+                        : (working == null ? initialize : () => run(refresh)),
                     child: Text(t('تلاش دوباره', 'Retry')),
                   ),
                 ],

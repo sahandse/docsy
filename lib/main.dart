@@ -223,13 +223,10 @@ class _DocsyHomeState extends State<DocsyHome> {
             .toList();
         // Drop stale entries rather than leaving files that can never open.
         // The source files themselves are never deleted here.
-        files = restored.where((file) {
-          try {
-            return File(file.path).existsSync();
-          } catch (_) {
-            return false;
-          }
-        }).toList();
+        files = [];
+        for (final file in restored) {
+          if (await File(file.path).exists()) files.add(file);
+        }
         if (files.length != restored.length) {
           await prefs.setString(
             storageKey,

@@ -3,6 +3,9 @@ on:
   push:
     branches: [office-rust-integration]
   workflow_dispatch:
+concurrency:
+  group: office-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -31,6 +34,9 @@ jobs:
         with:
           targets: aarch64-linux-android
       - run: bash tooling/check_office_source.sh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/office_bridge -> target
       - run: cargo test --manifest-path native/office_bridge/Cargo.toml
       - run: cargo build --manifest-path native/office_bridge/Cargo.toml
       - uses: subosito/flutter-action@v2

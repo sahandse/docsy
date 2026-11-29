@@ -1,9 +1,20 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
 import 'package:docsy/main.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() async {
+    final loader = FontLoader('Vazirmatn')
+      ..addFont(rootBundle.load('assets/fonts/Vazirmatn-Regular.ttf'));
+    await loader.load();
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -76,4 +87,48 @@ void main() {
       expect(find.text('هنوز فایلی اینجا نیست'), findsOneWidget);
     },
   );
+  for (final width in [320.0, 390.0, 840.0]) {
+    for (final fa in [true, false]) {
+      testWidgets('Responsive home $width ${fa ? 'RTL' : 'LTR'}', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        SharedPreferences.setMockInitialValues({
+          'docsy_language_fa_v1': fa,
+          'docsy_dark_theme_v1': fa,
+        });
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(key: key, child: const DocsyApp()),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final field = tester.element(find.byType(TextField));
+        expect(
+          Directionality.of(field),
+          fa ? TextDirection.rtl : TextDirection.ltr,
+        );
+        await tester.tap(find.text(fa ? 'ساخت سند' : 'Create document'));
+        await tester.pumpAndSettle();
+        expect(find.text('PowerPoint'), findsWidgets);
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.text('Excel').last)).pop();
+        await tester.pumpAndSettle();
+        if (width == 390) {
+          final boundary =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          // Test-only interface screenshots, never user documents.
+          print(
+            'DOCSY_SCREENSHOT_${fa ? 'RTL' : 'LTR'}=${base64Encode(bytes!.buffer.asUint8List())}',
+          ); // ignore: avoid_print
+          image.dispose();
+        }
+      });
+    }
+  }
 }
