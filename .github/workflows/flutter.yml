@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, "work/**"]
+    branches: [main, "work/**", office-rust-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,10 +22,21 @@ jobs:
         with:
           channel: stable
           cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Fetch Office engines
+        run: bash tooling/check_office_source.sh
+      - run: cargo test --manifest-path native/office_bridge/Cargo.toml
+      - run: cargo build --manifest-path native/office_bridge/Cargo.toml
       - name: Generate Android platform scaffold
         run: flutter create --platforms=android --org com.sahandse --project-name docsy .
       - name: Set Android app compile SDK
-        run: sed -i -E 's/compileSdk = .*/compileSdk = 36/' android/app/build.gradle.kts
+        run: sed -i -E 's/compileSdk = .*/compileSdk = 36/; s/minSdk = .*/minSdk = 29/' android/app/build.gradle.kts
       - name: Install dependencies
         run: flutter pub get
       - name: Generate custom Android launcher icon
@@ -58,12 +69,25 @@ jobs:
           for path in changed:
               print(f" - {path}")
           PY
+      - run: cargo install cargo-ndk --locked
+      - name: Package native Office libraries
+        run: bash tooling/build_office_android.sh
       - name: Analyze
         run: flutter analyze
       - name: Test
         run: flutter test
+        env:
+          DOCSY_OFFICE_LIBRARY: ${{ github.workspace }}/native/office_bridge/target/debug/libdocsy_office_bridge.so
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64,android-x64
+      - name: Build candidate app bundle
+        run: flutter build appbundle --release --target-platform android-arm64,android-x64
+      - name: Upload AAB candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: docsy-android-aab-candidate
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

@@ -66,6 +66,10 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
             let mut s = Session::new(doc);
             match action {
                 "inspect" => return Ok(json!({"text":s.doc.plain_text(StoryRef::Body),"words":s.doc.word_count(),"paragraphs":s.doc.paragraph_count()})),
+                "append" => {
+                    s.run("caret.docEnd", &json!({})).map_err(|e| e.to_string())?;
+                    s.run("edit.pasteText", &params).map_err(|e| e.to_string())?;
+                },
                 "replace" => { s.run("edit.replaceAll", &params).map_err(|e| e.to_string())?; },
                 "create" | "export" => {},
                 _ => return Err("Unsupported Word operation".into()),
@@ -82,6 +86,7 @@ fn transact(v: &serde_json::Value) -> Result<serde_json::Value, String> {
             }
             match action {
                 "inspect" => s.execute_headless("document.inspect", json!({})).map_err(|e| e.to_string()),
+                "cellInfo" => s.execute_headless("cell.get", params).map_err(|e| e.to_string()),
                 "read" => {
                     // Never let a viewer request an unbounded used range.
                     let mut p = params;
